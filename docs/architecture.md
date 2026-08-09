@@ -73,6 +73,8 @@ are retained but return to `needs_confirmation`.
 Editing a recipe applies the same regeneration rule to every saved plan using that
 recipe. This prevents a plan from displaying grocery quantities calculated from an older
 recipe version. Only one meal plan is allowed for a given week in the local workflow.
+Plan entries can carry a dinner date, validated to fall between the selected week start
+and the following six days. Older databases migrate with unscheduled entries intact.
 
 ## Security principles
 

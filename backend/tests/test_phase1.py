@@ -187,12 +187,19 @@ def test_existing_database_migrates_package_quantity(tmp_path: Path) -> None:
                source_recipes TEXT, matched_upc TEXT, matched_description TEXT,
                matched_brand TEXT, matched_size TEXT, updated_at TEXT)"""
         )
+        db.execute(
+            """CREATE TABLE plan_entries (
+               id TEXT PRIMARY KEY, meal_plan_id TEXT, recipe_id TEXT,
+               position INTEGER, planned_servings INTEGER)"""
+        )
     Phase1Store(path)
     with sqlite3.connect(path) as db:
         columns = {row[1] for row in db.execute("PRAGMA table_info(shopping_items)")}
+        plan_columns = {row[1] for row in db.execute("PRAGMA table_info(plan_entries)")}
         version = db.execute("PRAGMA user_version").fetchone()[0]
     assert "package_quantity" in columns
-    assert version == 2
+    assert "planned_date" in plan_columns
+    assert version == 3
 
 
 def test_export_contains_portable_user_data(store: Phase1Store) -> None:
@@ -256,3 +263,34 @@ def test_whitespace_only_recipe_fields_are_rejected(field: str, value: str) -> N
         payload_data["ingredients"][0][ingredient_key] = value
     with pytest.raises(ValueError):
         RecipeInput.model_validate(payload_data)
+
+
+def test_meal_dates_must_be_inside_selected_week() -> None:
+    with pytest.raises(ValueError, match="within the selected week"):
+        MealPlanInput(
+            week_start=date(2026, 8, 10),
+            entries=[
+                PlanEntryInput(
+                    recipe_id="recipe",
+                    planned_servings=4,
+                    planned_date=date(2026, 8, 17),
+                )
+            ],
+        )
+
+
+def test_scheduled_meal_date_roundtrips(store: Phase1Store) -> None:
+    created = store.save_recipe(recipe())
+    plan = store.create_plan(
+        MealPlanInput(
+            week_start=date(2026, 8, 10),
+            entries=[
+                PlanEntryInput(
+                    recipe_id=created["id"],
+                    planned_servings=4,
+                    planned_date=date(2026, 8, 12),
+                )
+            ],
+        )
+    )
+    assert plan["entries"][0]["planned_date"] == "2026-08-12"

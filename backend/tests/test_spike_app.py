@@ -114,11 +114,18 @@ def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> N
         "/api/meal-plans",
         json={
             "week_start": "2026-08-10",
-            "entries": [{"recipe_id": recipe_id, "planned_servings": 4}],
+            "entries": [
+                {
+                    "recipe_id": recipe_id,
+                    "planned_servings": 4,
+                    "planned_date": "2026-08-12",
+                }
+            ],
         },
     )
     assert plan.status_code == 201
     plan_id = plan.json()["id"]
+    assert plan.json()["entries"][0]["planned_date"] == "2026-08-12"
     items = spike_client.get(f"/api/meal-plans/{plan_id}/shopping-list").json()["items"]
     pasta = next(item for item in items if item["normalized_name"] == "pasta")
     oil = next(item for item in items if item["normalized_name"] == "olive oil")

@@ -2,6 +2,14 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Weekly meals carry validated dinner dates
+
+**Decision:** Store an optional date on every plan entry and validate it falls within the
+plan's seven-day window.
+
+**Why:** A collection of recipes is not quite a weekly dinner plan. Explicit dates make the
+plan useful at a glance while leaving migrated, previously unscheduled entries valid.
+
 ## 2026-08-09 — Plan cart retries use deterministic keys
 
 **Decision:** Derive plan-cart idempotency keys from plan ID, modality, UPCs, and package

@@ -7,11 +7,11 @@ import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ShoppingStatus = Literal[
     "needs_home_check",
@@ -72,11 +72,25 @@ class RecipeInput(BaseModel):
 class PlanEntryInput(BaseModel):
     recipe_id: str
     planned_servings: int = Field(ge=1, le=100)
+    planned_date: date | None = None
 
 
 class MealPlanInput(BaseModel):
     week_start: date
     entries: list[PlanEntryInput] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def dates_belong_to_week(self) -> MealPlanInput:
+        week_end = self.week_start + timedelta(days=6)
+        outside = [
+            entry.planned_date
+            for entry in self.entries
+            if entry.planned_date
+            and not self.week_start <= entry.planned_date <= week_end
+        ]
+        if outside:
+            raise ValueError("Every meal date must fall within the selected week")
+        return self
 
 
 class ItemStatusInput(BaseModel):
@@ -146,7 +160,8 @@ class Phase1Store:
                 CREATE TABLE IF NOT EXISTS plan_entries (
                     id TEXT PRIMARY KEY, meal_plan_id TEXT NOT NULL REFERENCES meal_plans(id)
                     ON DELETE CASCADE, recipe_id TEXT NOT NULL REFERENCES recipes(id),
-                    position INTEGER NOT NULL, planned_servings INTEGER NOT NULL
+                    position INTEGER NOT NULL, planned_servings INTEGER NOT NULL,
+                    planned_date TEXT
                 );
                 CREATE TABLE IF NOT EXISTS shopping_items (
                     id TEXT PRIMARY KEY, meal_plan_id TEXT NOT NULL REFERENCES meal_plans(id)
@@ -172,7 +187,12 @@ class Phase1Store:
                     """ALTER TABLE shopping_items ADD COLUMN package_quantity INTEGER
                        NOT NULL DEFAULT 1"""
                 )
-            db.execute("PRAGMA user_version = 2")
+            plan_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(plan_entries)")
+            }
+            if "planned_date" not in plan_columns:
+                db.execute("ALTER TABLE plan_entries ADD COLUMN planned_date TEXT")
+            db.execute("PRAGMA user_version = 3")
 
     def export_data(self) -> dict[str, Any]:
         """Return a portable, read-only snapshot of all user-authored Phase 1 data."""
@@ -279,8 +299,13 @@ class Phase1Store:
             )
             for position, entry in enumerate(plan.entries):
                 db.execute(
-                    "INSERT INTO plan_entries VALUES (?, ?, ?, ?, ?)",
-                    (_id(), plan_id, entry.recipe_id, position, entry.planned_servings),
+                    """INSERT INTO plan_entries
+                       (id, meal_plan_id, recipe_id, position, planned_servings, planned_date)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        _id(), plan_id, entry.recipe_id, position, entry.planned_servings,
+                        entry.planned_date.isoformat() if entry.planned_date else None,
+                    ),
                 )
             self._generate_shopping_list(db, plan_id)
             return self._plan(db, plan_id)
@@ -306,8 +331,13 @@ class Phase1Store:
             db.execute("DELETE FROM plan_entries WHERE meal_plan_id=?", (plan_id,))
             for position, entry in enumerate(plan.entries):
                 db.execute(
-                    "INSERT INTO plan_entries VALUES (?, ?, ?, ?, ?)",
-                    (_id(), plan_id, entry.recipe_id, position, entry.planned_servings),
+                    """INSERT INTO plan_entries
+                       (id, meal_plan_id, recipe_id, position, planned_servings, planned_date)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        _id(), plan_id, entry.recipe_id, position, entry.planned_servings,
+                        entry.planned_date.isoformat() if entry.planned_date else None,
+                    ),
                 )
             self._regenerate_plan_preserving(db, plan_id)
             return self._plan(db, plan_id)
