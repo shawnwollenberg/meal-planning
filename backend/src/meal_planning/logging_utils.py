@@ -9,13 +9,15 @@ from typing import Any
 # Patterns that may appear in accidental stringification of headers/bodies.
 # Order matters: more specific patterns first.
 _SENSITIVE_PATTERNS = [
-    re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+)(\S+)"),
-    re.compile(r"(?i)(authorization\s*[:=]\s*)(\S+)"),
+    re.compile(
+        r"(?i)([\"']?authorization[\"']?\s*[:=]\s*[\"']?)"
+        r"(?:bearer\s+|basic\s+)?([^\"'\s,}]+)"
+    ),
     re.compile(r"(?i)(\bbearer\s+)([A-Za-z0-9._\-+/=]+)"),
-    re.compile(r"(?i)(access_token\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
-    re.compile(r"(?i)(refresh_token\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
-    re.compile(r"(?i)(client_secret\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
-    re.compile(r"(?i)(code_verifier\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
+    re.compile(r"(?i)([\"']?access_token[\"']?\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
+    re.compile(r"(?i)([\"']?refresh_token[\"']?\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
+    re.compile(r"(?i)([\"']?client_secret[\"']?\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
+    re.compile(r"(?i)([\"']?code_verifier[\"']?\s*[:=]\s*[\"']?)([^\"'\s,}]+)"),
 ]
 
 
@@ -73,9 +75,4 @@ def safe_token_summary(token_info: dict[str, Any] | None) -> dict[str, Any]:
         "scope": token_info.get("scope"),
         "has_access_token": bool(token_info.get("access_token")),
         "has_refresh_token": bool(token_info.get("refresh_token")),
-        "access_token_prefix": (
-            f"{str(token_info.get('access_token', ''))[:6]}…"
-            if token_info.get("access_token")
-            else None
-        ),
     }

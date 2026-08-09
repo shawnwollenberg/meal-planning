@@ -10,10 +10,17 @@ def test_redact_bearer_token() -> None:
 
 
 def test_redact_access_token_jsonish() -> None:
-    text = 'access_token: "abc123xyz" refresh_token: "rrr999"'
+    text = '{"access_token": "abc123xyz", "refresh_token": "rrr999"}'
     redacted = redact_secrets(text)
     assert "abc123xyz" not in redacted
     assert "rrr999" not in redacted
+
+
+def test_redact_basic_authorization_value() -> None:
+    text = "Authorization: Basic Y2xpZW50OnNlY3JldA=="
+    redacted = redact_secrets(text)
+    assert "Y2xpZW50OnNlY3JldA==" not in redacted
+    assert "[REDACTED]" in redacted
 
 
 def test_safe_token_summary_never_includes_full_token() -> None:
@@ -29,4 +36,6 @@ def test_safe_token_summary_never_includes_full_token() -> None:
     assert summary["has_access_token"] is True
     assert summary["has_refresh_token"] is True
     assert "abcdefghijklmnopqrstuvwxyz" not in str(summary)
+    assert "abcdef" not in str(summary)
     assert "refresh-value" not in str(summary)
+    assert "access_token_prefix" not in summary
