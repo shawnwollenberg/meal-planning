@@ -29,6 +29,7 @@ ReserveOutcomeName = Literal[
     "skipped_duplicate",
     "idempotency_conflict",
     "already_in_progress",
+    "previous_failure",
 ]
 
 
@@ -108,7 +109,8 @@ class CartIdempotencyLedger:
         - success + different items → idempotency_conflict
         - pending + same items → already_in_progress (blocks concurrent doubles)
         - pending + different items → idempotency_conflict
-        - missing / failed / force → write pending and return reserved
+        - failed → previous_failure (manual review or force required)
+        - missing / force → write pending and return reserved
         """
         with self._lock:
             data = self._read()
@@ -123,7 +125,10 @@ class CartIdempotencyLedger:
                     if items_match(existing.items, items):
                         return ReserveOutcome("already_in_progress", existing)
                     return ReserveOutcome("idempotency_conflict", existing)
-                # failed (or unknown): allow re-reserve below
+                if existing.status == "failed":
+                    if items_match(existing.items, items):
+                        return ReserveOutcome("previous_failure", existing)
+                    return ReserveOutcome("idempotency_conflict", existing)
 
             pending = CartRunRecord(
                 cart_run_id=cart_run_id or str(uuid.uuid4()),

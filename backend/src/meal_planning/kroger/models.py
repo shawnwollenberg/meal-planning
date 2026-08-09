@@ -194,7 +194,8 @@ class CartItemRequest(BaseModel):
 class CartAddResult(BaseModel):
     """Result of a cart mutation attempt (our record, not Kroger cart contents)."""
 
-    # success | skipped_duplicate | already_in_progress | idempotency_conflict | failed
+    # success | skipped_duplicate | already_in_progress | previous_failure |
+    # idempotency_conflict | failed
     status: str
     idempotency_key: str
     items: list[CartItemRequest]

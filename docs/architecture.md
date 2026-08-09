@@ -79,6 +79,10 @@ recipe version. Only one meal plan is allowed for a given week in the local work
 - Never log OAuth tokens, client secrets, Authorization headers, or code verifiers.
 - Tokens stored only under a gitignored data directory with restricted permissions where possible.
 - Every cart mutation is explicit, recorded, and retry-safe via a local idempotency key.
+- Plan cart keys are derived from the exact plan, modality, UPCs, and package counts. A
+  repeated click therefore reuses the same key instead of silently creating a fresh retry.
+- A previously failed cart key is not replayed automatically because a network error may
+  occur after Kroger accepted the request. Manual Kroger-cart review is required first.
 - Uncertain product matches must never auto-add (enforced in later phases; Phase 0 only adds what the user clicks).
 
 ## AI policy

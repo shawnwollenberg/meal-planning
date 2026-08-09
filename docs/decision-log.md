@@ -2,6 +2,15 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Plan cart retries use deterministic keys
+
+**Decision:** Derive plan-cart idempotency keys from plan ID, modality, UPCs, and package
+counts. Refuse automatic replay of a key whose prior outcome was recorded as failed.
+
+**Why:** Generating a new UUID for every click defeats duplicate protection after a timeout.
+A failed client request can still have reached Kroger, so the user must inspect the real cart
+before intentionally trying again.
+
 ## 2026-08-09 — Recipe edits propagate to saved plans
 
 **Decision:** Editing a recipe transactionally regenerates every grocery list that uses
