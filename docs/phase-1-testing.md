@@ -42,3 +42,5 @@ Run the app and open `http://127.0.0.1:8765/`.
       app should refuse an automatic replay of the identical payload.
 - [ ] Confirm Kroger receives the explicit package quantities selected in the local app.
 - [ ] Review all package quantities again in Kroger before checkout.
+- [ ] Confirm items recorded as **Added to cart** no longer offer Skip or product-edit
+      controls in the local list.

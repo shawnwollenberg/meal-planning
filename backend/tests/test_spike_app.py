@@ -151,6 +151,12 @@ def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> N
     assert prepared.json()["ready"] is True
     assert prepared.json()["items"][0]["upc"] == "12345"
     assert prepared.json()["items"][0]["quantity"] == 2
+
+    forged = spike_client.patch(
+        f"/api/shopping-items/{pasta['id']}/status",
+        json={"status": "added_to_cart"},
+    )
+    assert forged.status_code == 422
     repeated = spike_client.post(
         f"/api/meal-plans/{plan_id}/cart/prepare", json={"modality": "PICKUP"}
     )

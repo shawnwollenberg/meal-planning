@@ -85,6 +85,8 @@ and the following six days. Older databases migrate with unscheduled entries int
   repeated click therefore reuses the same key instead of silently creating a fresh retry.
 - A previously failed cart key is not replayed automatically because a network error may
   occur after Kroger accepted the request. Manual Kroger-cart review is required first.
+- `added_to_cart` and `cart_failed` are system-owned states. The public local API cannot
+  forge them, and an added item is locked because the public Kroger API cannot remove it.
 - Uncertain product matches must never auto-add (enforced in later phases; Phase 0 only adds what the user clicks).
 
 ## AI policy

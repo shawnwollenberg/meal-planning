@@ -2,6 +2,14 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Added cart items are immutable locally
+
+**Decision:** Once an item is recorded as added to Kroger, hide local skip/edit actions and
+reject manual status changes through the API. Cart result states are system-owned.
+
+**Why:** Kroger's public API cannot remove items. Allowing a local “skip” afterward would
+falsely imply the external cart had changed.
+
 ## 2026-08-09 — Weekly meals carry validated dinner dates
 
 **Decision:** Store an optional date on every plan entry and validate it falls within the

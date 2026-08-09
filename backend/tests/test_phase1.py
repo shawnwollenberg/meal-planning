@@ -294,3 +294,23 @@ def test_scheduled_meal_date_roundtrips(store: Phase1Store) -> None:
         )
     )
     assert plan["entries"][0]["planned_date"] == "2026-08-12"
+
+
+def test_added_cart_item_cannot_be_reclassified_locally(store: Phase1Store) -> None:
+    created = store.save_recipe(recipe())
+    plan = store.create_plan(
+        MealPlanInput(
+            week_start=date(2026, 8, 10),
+            entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=4)],
+        )
+    )
+    beans = next(
+        item for item in store.shopping_list(plan["id"])
+        if item["normalized_name"] == "black beans"
+    )
+    store.match_product(
+        beans["id"], ProductMatchInput(upc="123", description="Beans", remember=False)
+    )
+    store.mark_cart_result([beans["id"]], True)
+    with pytest.raises(ValueError, match="already added"):
+        store.set_item_status(beans["id"], "skipped")
