@@ -87,6 +87,7 @@ def test_cart_add_requires_auth(spike_client: TestClient) -> None:
         },
     )
     assert res.status_code == 401
+    assert spike_client.get("/api/cart/runs").json()["count"] == 0
 
 
 def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> None:
@@ -143,6 +144,15 @@ def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> N
     assert prepared.json()["ready"] is True
     assert prepared.json()["items"][0]["upc"] == "12345"
     assert prepared.json()["items"][0]["quantity"] == 2
+    repeated = spike_client.post(
+        f"/api/meal-plans/{plan_id}/cart/prepare", json={"modality": "PICKUP"}
+    )
+    assert repeated.json()["idempotency_key"] == prepared.json()["idempotency_key"]
+
+    delivery = spike_client.post(
+        f"/api/meal-plans/{plan_id}/cart/prepare", json={"modality": "DELIVERY"}
+    )
+    assert delivery.json()["idempotency_key"] != prepared.json()["idempotency_key"]
 
     backup = spike_client.get("/api/export")
     assert backup.status_code == 200

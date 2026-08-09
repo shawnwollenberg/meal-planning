@@ -242,6 +242,12 @@ class KrogerService:
         if not items:
             raise ValueError("At least one cart item is required")
 
+        # Do not consume an idempotency key merely because OAuth was not completed.
+        if not self.client.user_authenticated():
+            raise KrogerAuthError(
+                "No user token available. Complete OAuth authorization first."
+            )
+
         key = idempotency_key or str(uuid.uuid4())
         # Lookup + pending claim are one critical section (see ledger.reserve).
         reservation = self.ledger.reserve(
@@ -293,6 +299,30 @@ class KrogerService:
                     "success or failure is recorded."
                 ),
                 raw_response=None,
+                prior_items=existing.items,
+            )
+
+        if reservation.name == "previous_failure":
+            existing = reservation.record
+            logger.warning(
+                "Refusing automatic replay after failed cart run key=%s", key
+            )
+            return CartAddResult(
+                status="previous_failure",
+                idempotency_key=key,
+                items=items,
+                http_status=existing.http_status,
+                message=(
+                    "A prior cart attempt with this exact key failed or had an "
+                    "uncertain outcome. Kroger was not called again. Check the "
+                    "Kroger cart before any intentional retry."
+                ),
+                verified=False,
+                verification_note=(
+                    "Automatic replay is blocked because a network failure can occur "
+                    "after Kroger accepted an item."
+                ),
+                raw_response=existing.kroger_response,
                 prior_items=existing.items,
             )
 

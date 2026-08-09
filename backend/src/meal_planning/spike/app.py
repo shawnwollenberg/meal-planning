@@ -8,7 +8,9 @@ Then open http://127.0.0.1:8765/
 
 from __future__ import annotations
 
+import json
 import logging
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,20 @@ from meal_planning.phase1 import (
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def plan_cart_key(plan_id: str, items: list[dict[str, Any]], modality: str) -> str:
+    """Stable key for one exact plan cart payload, preventing fresh-key retries."""
+    payload = {
+        "plan_id": plan_id,
+        "modality": modality,
+        "items": sorted(
+            [{"upc": item["upc"], "quantity": item["quantity"]} for item in items],
+            key=lambda item: (item["upc"], item["quantity"]),
+        ),
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return f"plan-{uuid.uuid5(uuid.NAMESPACE_URL, canonical)}"
 
 
 class CartAddBody(BaseModel):
@@ -342,6 +358,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "ready": bool(items) and not blockers,
             "items": items,
             "blockers": blockers,
+            "idempotency_key": plan_cart_key(plan_id, items, payload.modality),
             "note": "Quantities are package counts and require confirmation before cart add.",
         }
 
@@ -349,7 +366,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def add_plan_to_cart(
         plan_id: str,
         payload: CartPrepareInput,
-        idempotency_key: str = Query(min_length=1),
+        idempotency_key: str | None = Query(default=None, min_length=1),
     ) -> dict[str, Any]:
         prepared, blockers = phase1().cart_items(plan_id, payload.modality)
         if blockers:
@@ -359,12 +376,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         if not prepared:
             raise HTTPException(status_code=409, detail="No confirmed products to add")
+        key = idempotency_key or plan_cart_key(plan_id, prepared, payload.modality)
         cart_items = [
             CartItemRequest(upc=item["upc"], quantity=item["quantity"], modality=item["modality"])
             for item in prepared
         ]
         try:
-            result = get_service().add_to_cart(cart_items, idempotency_key=idempotency_key)
+            result = get_service().add_to_cart(cart_items, idempotency_key=key)
+        except KrogerAuthError:
+            raise
         except Exception:
             phase1().mark_cart_result([item["shopping_item_id"] for item in prepared], False)
             raise

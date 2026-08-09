@@ -36,5 +36,7 @@ Run the app and open `http://127.0.0.1:8765/`.
 - [ ] Download a JSON data backup from the Kroger tab and confirm it contains your recipe.
 - [ ] Complete Kroger OAuth using `phase-0-testing.md`.
 - [ ] Add confirmed products and verify them manually on kroger.com.
+- [ ] If an add reports a failed or uncertain outcome, inspect Kroger before retrying; the
+      app should refuse an automatic replay of the identical payload.
 - [ ] Confirm Kroger receives the explicit package quantities selected in the local app.
 - [ ] Review all package quantities again in Kroger before checkout.

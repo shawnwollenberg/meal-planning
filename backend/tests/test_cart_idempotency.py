@@ -95,6 +95,10 @@ def test_add_to_cart_failure_recorded(
     runs = service.list_cart_runs()
     assert any(r.idempotency_key == "fail-key" and r.status == "failed" for r in runs)
 
+    # The same key cannot automatically replay an ambiguous prior attempt.
+    second = service.add_to_cart(items, idempotency_key="fail-key")
+    assert second.status == "previous_failure"
+
 
 def test_rate_limit_diagnostics(
     service: KrogerService, mock_api: respx.MockRouter
