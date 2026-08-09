@@ -47,8 +47,11 @@ class IngredientInput(BaseModel):
 
     @field_validator("name", "unit", "notes")
     @classmethod
-    def strip_text(cls, value: str) -> str:
-        return value.strip()
+    def strip_text(cls, value: str, info: Any) -> str:
+        stripped = value.strip()
+        if not stripped and info.field_name != "notes":
+            raise ValueError("Value cannot be blank")
+        return stripped
 
 
 class RecipeInput(BaseModel):
@@ -59,8 +62,11 @@ class RecipeInput(BaseModel):
 
     @field_validator("title", "instructions")
     @classmethod
-    def strip_text(cls, value: str) -> str:
-        return value.strip()
+    def strip_text(cls, value: str, info: Any) -> str:
+        stripped = value.strip()
+        if not stripped and info.field_name != "instructions":
+            raise ValueError("Value cannot be blank")
+        return stripped
 
 
 class PlanEntryInput(BaseModel):
@@ -84,6 +90,14 @@ class ProductMatchInput(BaseModel):
     size: str = Field(default="", max_length=100)
     package_quantity: int = Field(default=1, ge=1, le=99)
     remember: bool = True
+
+    @field_validator("upc", "description", "brand", "size")
+    @classmethod
+    def validate_product_text(cls, value: str, info: Any) -> str:
+        stripped = value.strip()
+        if info.field_name in {"upc", "description"} and not stripped:
+            raise ValueError("Value cannot be blank")
+        return stripped
 
 
 class CartPrepareInput(BaseModel):
@@ -193,10 +207,18 @@ class Phase1Store:
     def save_recipe(self, recipe: RecipeInput, recipe_id: str | None = None) -> dict[str, Any]:
         now = _now()
         with self.connect() as db:
+            affected_plans: list[str] = []
             if recipe_id:
                 found = db.execute("SELECT id FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
                 if not found:
                     raise KeyError(recipe_id)
+                affected_plans = [
+                    row["meal_plan_id"]
+                    for row in db.execute(
+                        "SELECT DISTINCT meal_plan_id FROM plan_entries WHERE recipe_id=?",
+                        (recipe_id,),
+                    )
+                ]
                 db.execute(
                     """UPDATE recipes SET title=?, servings=?, instructions=?, updated_at=?
                        WHERE id=?""",
@@ -216,6 +238,8 @@ class Phase1Store:
                      ingredient.quantity, ingredient.unit.lower(), ingredient.notes,
                      int(ingredient.check_at_home)),
                 )
+            for plan_id in affected_plans:
+                self._regenerate_plan_preserving(db, plan_id)
             return self._recipe(db, recipe_id)
 
     def delete_recipe(self, recipe_id: str) -> bool:
@@ -242,6 +266,10 @@ class Phase1Store:
     def create_plan(self, plan: MealPlanInput) -> dict[str, Any]:
         plan_id, now = _id(), _now()
         with self.connect() as db:
+            if db.execute(
+                "SELECT id FROM meal_plans WHERE week_start=?", (plan.week_start.isoformat(),)
+            ).fetchone():
+                raise ValueError("A meal plan already exists for this week")
             recipe_ids = {row["id"] for row in db.execute("SELECT id FROM recipes")}
             if any(entry.recipe_id not in recipe_ids for entry in plan.entries):
                 raise ValueError("Meal plan references an unknown recipe")
@@ -265,25 +293,35 @@ class Phase1Store:
             recipe_ids = {row["id"] for row in db.execute("SELECT id FROM recipes")}
             if any(entry.recipe_id not in recipe_ids for entry in plan.entries):
                 raise ValueError("Meal plan references an unknown recipe")
-            prior = {
-                (row["normalized_name"], row["unit"]): dict(row)
-                for row in db.execute(
-                    "SELECT * FROM shopping_items WHERE meal_plan_id=?", (plan_id,)
-                )
-            }
+            clash = db.execute(
+                "SELECT id FROM meal_plans WHERE week_start=? AND id<>?",
+                (plan.week_start.isoformat(), plan_id),
+            ).fetchone()
+            if clash:
+                raise ValueError("A meal plan already exists for this week")
             db.execute(
                 "UPDATE meal_plans SET week_start=?, updated_at=? WHERE id=?",
                 (plan.week_start.isoformat(), _now(), plan_id),
             )
             db.execute("DELETE FROM plan_entries WHERE meal_plan_id=?", (plan_id,))
-            db.execute("DELETE FROM shopping_items WHERE meal_plan_id=?", (plan_id,))
             for position, entry in enumerate(plan.entries):
                 db.execute(
                     "INSERT INTO plan_entries VALUES (?, ?, ?, ?, ?)",
                     (_id(), plan_id, entry.recipe_id, position, entry.planned_servings),
                 )
-            self._generate_shopping_list(db, plan_id, prior=prior)
+            self._regenerate_plan_preserving(db, plan_id)
             return self._plan(db, plan_id)
+
+    def _regenerate_plan_preserving(self, db: sqlite3.Connection, plan_id: str) -> None:
+        prior = {
+            (row["normalized_name"], row["unit"]): dict(row)
+            for row in db.execute(
+                "SELECT * FROM shopping_items WHERE meal_plan_id=?", (plan_id,)
+            )
+        }
+        db.execute("DELETE FROM shopping_items WHERE meal_plan_id=?", (plan_id,))
+        self._generate_shopping_list(db, plan_id, prior=prior)
+        db.execute("UPDATE meal_plans SET updated_at=? WHERE id=?", (_now(), plan_id))
 
     def list_plans(self) -> list[dict[str, Any]]:
         with self.connect() as db:

@@ -7,6 +7,8 @@ Run the app and open `http://127.0.0.1:8765/`.
 - [ ] Create a recipe with at least two structured ingredients.
 - [ ] Mark a staple such as olive oil as **Check at home**.
 - [ ] Edit the recipe and confirm the changes persist after page reload.
+- [ ] After using a recipe in a plan, change an ingredient quantity and confirm the
+      existing grocery list regenerates and requires product reconfirmation.
 
 ## Weekly plan and grocery aggregation
 

@@ -2,6 +2,14 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Recipe edits propagate to saved plans
+
+**Decision:** Editing a recipe transactionally regenerates every grocery list that uses
+the recipe, using the same preservation and reconfirmation rules as a plan edit.
+
+**Why:** A stored grocery list must not silently retain quantities from an obsolete recipe
+version. Transactional regeneration keeps recipes, plans, and shopping state consistent.
+
 ## 2026-08-09 — Edited plans require product reconfirmation
 
 **Decision:** Regenerating a grocery list preserves home/skip decisions and product

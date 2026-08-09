@@ -70,6 +70,10 @@ Editing a plan regenerates calculated quantities. Safe household decisions such 
 `already_have` and `skipped` survive when the same ingredient remains; matched products
 are retained but return to `needs_confirmation`.
 
+Editing a recipe applies the same regeneration rule to every saved plan using that
+recipe. This prevents a plan from displaying grocery quantities calculated from an older
+recipe version. Only one meal plan is allowed for a given week in the local workflow.
+
 ## Security principles
 
 - Never log OAuth tokens, client secrets, Authorization headers, or code verifiers.
