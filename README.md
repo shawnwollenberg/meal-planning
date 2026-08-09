@@ -1,5 +1,7 @@
 # Meal Planning
 
+[![CI](https://github.com/shawnwollenberg/meal-planning/actions/workflows/ci.yml/badge.svg)](https://github.com/shawnwollenberg/meal-planning/actions/workflows/ci.yml)
+
 Personal/family meal-planning web app: recipes → weekly dinners → grocery list → Kroger product match → cart handoff.
 
 **Current milestone: Phase 1 — usable local-first vertical slice.**
