@@ -76,6 +76,11 @@ recipe version. Only one meal plan is allowed for a given week in the local work
 Plan entries can carry a dinner date, validated to fall between the selected week start
 and the following six days. Older databases migrate with unscheduled entries intact.
 
+Once any product in a plan is recorded as added to Kroger, the plan becomes a historical
+snapshot: plan edits are rejected, recipe edits do not regenerate its grocery list, and
+the UI labels it **Cart submitted**. This prevents a completed cart payload from becoming
+eligible for a second submission through later recipe changes.
+
 ## Security principles
 
 - Never log OAuth tokens, client secrets, Authorization headers, or code verifiers.

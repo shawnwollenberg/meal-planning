@@ -44,3 +44,4 @@ Run the app and open `http://127.0.0.1:8765/`.
 - [ ] Review all package quantities again in Kroger before checkout.
 - [ ] Confirm items recorded as **Added to cart** no longer offer Skip or product-edit
       controls in the local list.
+- [ ] Confirm the saved week is labeled **Cart submitted** and no longer offers Edit.
