@@ -26,12 +26,14 @@ backend/
 ## What works now
 
 - Create and edit structured recipes
-- Plan a week of dinners and scale servings
+- Create and edit a week of dinners and scale servings
 - Aggregate matching ingredient names and units deterministically
 - Mark groceries already at home or skipped
 - Search Kroger products at a selected store and remember confirmed UPC choices
+- Choose explicit Kroger package counts for every matched grocery item
 - Review cart readiness and explicitly add confirmed products
 - Persist local application data in `backend/.data/meal_planning.sqlite3`
+- Download a portable JSON data backup from the Kroger tab
 
 ## Quick start
 

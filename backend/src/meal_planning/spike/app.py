@@ -9,6 +9,7 @@ Then open http://127.0.0.1:8765/
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -294,6 +295,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    @app.put("/api/meal-plans/{plan_id}")
+    def update_meal_plan(plan_id: str, payload: MealPlanInput) -> dict[str, Any]:
+        try:
+            return phase1().update_plan(plan_id, payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Meal plan not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @app.delete("/api/meal-plans/{plan_id}")
     def delete_meal_plan(plan_id: str) -> dict[str, bool]:
         if not phase1().delete_plan(plan_id):
@@ -362,6 +372,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if succeeded:
             phase1().mark_cart_result([item["shopping_item_id"] for item in prepared], True)
         return result.model_dump(mode="json")
+
+    @app.get("/api/export")
+    def export_data() -> JSONResponse:
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        return JSONResponse(
+            content=phase1().export_data(),
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="meal-planning-backup-{stamp}.json"'
+                )
+            },
+        )
 
     return app
 

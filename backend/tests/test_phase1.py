@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -128,9 +129,75 @@ def test_cart_preparation_requires_resolved_items(store: Phase1Store) -> None:
     store.set_item_status(onion["id"], "already_have")
     store.match_product(
         beans["id"],
-        ProductMatchInput(upc="123", description="Beans", remember=False),
+        ProductMatchInput(
+            upc="123", description="Beans", package_quantity=3, remember=False
+        ),
     )
     cart, blockers = store.cart_items(plan["id"], "PICKUP")
     assert blockers == []
     assert cart[0]["upc"] == "123"
-    assert cart[0]["quantity"] == 1
+    assert cart[0]["quantity"] == 3
+
+
+def test_update_plan_regenerates_and_preserves_choices_for_review(
+    store: Phase1Store,
+) -> None:
+    created = store.save_recipe(recipe())
+    plan = store.create_plan(
+        MealPlanInput(
+            week_start=date(2026, 8, 10),
+            entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=4)],
+        )
+    )
+    items = store.shopping_list(plan["id"])
+    beans = next(item for item in items if item["normalized_name"] == "black beans")
+    onion = next(item for item in items if item["normalized_name"] == "yellow onion")
+    store.match_product(
+        beans["id"],
+        ProductMatchInput(
+            upc="123", description="Beans", package_quantity=2, remember=False
+        ),
+    )
+    store.set_item_status(onion["id"], "already_have")
+
+    store.update_plan(
+        plan["id"],
+        MealPlanInput(
+            week_start=date(2026, 8, 17),
+            entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=8)],
+        ),
+    )
+    regenerated = store.shopping_list(plan["id"])
+    beans = next(item for item in regenerated if item["normalized_name"] == "black beans")
+    onion = next(item for item in regenerated if item["normalized_name"] == "yellow onion")
+    assert beans["quantity"] == 4
+    assert beans["matched_upc"] == "123"
+    assert beans["package_quantity"] == 2
+    assert beans["status"] == "needs_confirmation"
+    assert onion["status"] == "already_have"
+
+
+def test_existing_database_migrates_package_quantity(tmp_path: Path) -> None:
+    path = tmp_path / "old.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """CREATE TABLE shopping_items (
+               id TEXT PRIMARY KEY, meal_plan_id TEXT, normalized_name TEXT,
+               display_name TEXT, quantity REAL, unit TEXT, status TEXT,
+               source_recipes TEXT, matched_upc TEXT, matched_description TEXT,
+               matched_brand TEXT, matched_size TEXT, updated_at TEXT)"""
+        )
+    Phase1Store(path)
+    with sqlite3.connect(path) as db:
+        columns = {row[1] for row in db.execute("PRAGMA table_info(shopping_items)")}
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+    assert "package_quantity" in columns
+    assert version == 2
+
+
+def test_export_contains_portable_user_data(store: Phase1Store) -> None:
+    store.save_recipe(recipe())
+    exported = store.export_data()
+    assert exported["format"] == "meal-planning-export-v1"
+    assert exported["data"]["recipes"][0]["title"] == "Tacos"
+    assert "product_preferences" in exported["data"]
