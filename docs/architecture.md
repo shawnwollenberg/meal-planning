@@ -84,6 +84,8 @@ eligible for a second submission through later recipe changes.
 ## Security principles
 
 - Never log OAuth tokens, client secrets, Authorization headers, or code verifiers.
+- Token diagnostics contain only booleans and metadata—never full values or prefixes.
+- Redaction covers Bearer and Basic Authorization headers plus quoted JSON token fields.
 - Tokens stored only under a gitignored data directory with restricted permissions where possible.
 - Every cart mutation is explicit, recorded, and retry-safe via a local idempotency key.
 - Plan cart keys are derived from the exact plan, modality, UPCs, and package counts. A

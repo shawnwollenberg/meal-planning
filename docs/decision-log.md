@@ -2,6 +2,14 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Token summaries contain no token prefix
+
+**Decision:** Remove access-token prefixes from diagnostics and redact complete Basic/Bearer
+Authorization values plus quoted JSON secret fields.
+
+**Why:** Token fragments have no troubleshooting value here. Logging no portion of a token
+is simpler to reason about and matches the project's stated security boundary.
+
 ## 2026-08-09 — Cart-submitted plans become snapshots
 
 **Decision:** Freeze a plan after any item is recorded as added to Kroger. Recipe edits skip
