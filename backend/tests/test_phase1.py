@@ -201,3 +201,58 @@ def test_export_contains_portable_user_data(store: Phase1Store) -> None:
     assert exported["format"] == "meal-planning-export-v1"
     assert exported["data"]["recipes"][0]["title"] == "Tacos"
     assert "product_preferences" in exported["data"]
+
+
+def test_recipe_edit_regenerates_affected_plans(store: Phase1Store) -> None:
+    created = store.save_recipe(recipe())
+    plan = store.create_plan(
+        MealPlanInput(
+            week_start=date(2026, 8, 10),
+            entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=4)],
+        )
+    )
+    old_items = store.shopping_list(plan["id"])
+    beans = next(item for item in old_items if item["normalized_name"] == "black beans")
+    store.match_product(
+        beans["id"], ProductMatchInput(upc="123", description="Beans", remember=False)
+    )
+
+    edited = recipe()
+    edited.ingredients[1].quantity = 3
+    edited.ingredients.append(IngredientInput(name="Lime", quantity=2, unit="item"))
+    store.save_recipe(edited, created["id"])
+
+    new_items = store.shopping_list(plan["id"])
+    beans = next(item for item in new_items if item["normalized_name"] == "black beans")
+    assert beans["quantity"] == 3
+    assert beans["matched_upc"] == "123"
+    assert beans["status"] == "needs_confirmation"
+    assert any(item["normalized_name"] == "lime" for item in new_items)
+
+
+def test_duplicate_week_is_rejected(store: Phase1Store) -> None:
+    created = store.save_recipe(recipe())
+    payload = MealPlanInput(
+        week_start=date(2026, 8, 10),
+        entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=4)],
+    )
+    store.create_plan(payload)
+    with pytest.raises(ValueError, match="already exists"):
+        store.create_plan(payload)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("title", "   "), ("ingredient_name", "\t"), ("unit", "  ")],
+)
+def test_whitespace_only_recipe_fields_are_rejected(field: str, value: str) -> None:
+    payload = recipe()
+    if field == "title":
+        payload_data = payload.model_dump()
+        payload_data["title"] = value
+    else:
+        payload_data = payload.model_dump()
+        ingredient_key = "name" if field == "ingredient_name" else "unit"
+        payload_data["ingredients"][0][ingredient_key] = value
+    with pytest.raises(ValueError):
+        RecipeInput.model_validate(payload_data)
