@@ -267,7 +267,8 @@ class Phase1Store:
                      int(ingredient.check_at_home)),
                 )
             for plan_id in affected_plans:
-                self._regenerate_plan_preserving(db, plan_id)
+                if not self._plan_has_cart_additions(db, plan_id):
+                    self._regenerate_plan_preserving(db, plan_id)
             return self._recipe(db, recipe_id)
 
     def delete_recipe(self, recipe_id: str) -> bool:
@@ -323,6 +324,10 @@ class Phase1Store:
         with self.connect() as db:
             if not db.execute("SELECT id FROM meal_plans WHERE id=?", (plan_id,)).fetchone():
                 raise KeyError(plan_id)
+            if self._plan_has_cart_additions(db, plan_id):
+                raise ValueError(
+                    "A plan cannot be edited after items were added to Kroger"
+                )
             recipe_ids = {row["id"] for row in db.execute("SELECT id FROM recipes")}
             if any(entry.recipe_id not in recipe_ids for entry in plan.entries):
                 raise ValueError("Meal plan references an unknown recipe")
@@ -361,6 +366,14 @@ class Phase1Store:
         self._generate_shopping_list(db, plan_id, prior=prior)
         db.execute("UPDATE meal_plans SET updated_at=? WHERE id=?", (_now(), plan_id))
 
+    @staticmethod
+    def _plan_has_cart_additions(db: sqlite3.Connection, plan_id: str) -> bool:
+        return db.execute(
+            """SELECT 1 FROM shopping_items
+               WHERE meal_plan_id=? AND status='added_to_cart' LIMIT 1""",
+            (plan_id,),
+        ).fetchone() is not None
+
     def list_plans(self) -> list[dict[str, Any]]:
         with self.connect() as db:
             rows = db.execute("SELECT id FROM meal_plans ORDER BY week_start DESC").fetchall()
@@ -386,6 +399,7 @@ class Phase1Store:
         ).fetchall()
         result = dict(plan)
         result["entries"] = [dict(row) for row in entries]
+        result["cart_submitted"] = self._plan_has_cart_additions(db, plan_id)
         return result
 
     def _generate_shopping_list(

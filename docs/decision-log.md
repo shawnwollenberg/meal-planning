@@ -2,6 +2,14 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Cart-submitted plans become snapshots
+
+**Decision:** Freeze a plan after any item is recorded as added to Kroger. Recipe edits skip
+regeneration for frozen plans, and direct plan edits are rejected.
+
+**Why:** Regenerating a submitted list could turn already-added products back into
+confirmable items and enable an accidental second cart submission.
+
 ## 2026-08-09 — Added cart items are immutable locally
 
 **Decision:** Once an item is recorded as added to Kroger, hide local skip/edit actions and

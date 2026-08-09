@@ -314,3 +314,26 @@ def test_added_cart_item_cannot_be_reclassified_locally(store: Phase1Store) -> N
     store.mark_cart_result([beans["id"]], True)
     with pytest.raises(ValueError, match="already added"):
         store.set_item_status(beans["id"], "skipped")
+
+    saved_plan = store.get_plan(plan["id"])
+    assert saved_plan is not None
+    assert saved_plan["cart_submitted"] is True
+    with pytest.raises(ValueError, match="cannot be edited"):
+        store.update_plan(
+            plan["id"],
+            MealPlanInput(
+                week_start=date(2026, 8, 10),
+                entries=[PlanEntryInput(recipe_id=created["id"], planned_servings=8)],
+            ),
+        )
+
+    # Editing the reusable recipe must not mutate the submitted plan snapshot.
+    edited = recipe()
+    edited.ingredients[1].quantity = 5
+    store.save_recipe(edited, created["id"])
+    frozen_beans = next(
+        item for item in store.shopping_list(plan["id"])
+        if item["normalized_name"] == "black beans"
+    )
+    assert frozen_beans["quantity"] == 2
+    assert frozen_beans["status"] == "added_to_cart"
