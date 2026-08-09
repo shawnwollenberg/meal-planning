@@ -12,6 +12,7 @@ Run the app and open `http://127.0.0.1:8765/`.
 
 - [ ] Select one or more recipes and change planned servings.
 - [ ] Create the week and open its generated grocery list.
+- [ ] Edit the saved week, change servings, and confirm the grocery quantities regenerate.
 - [ ] Confirm quantities scale by `planned servings / recipe servings`.
 - [ ] Confirm identical ingredient names and units aggregate across recipes.
 - [ ] Confirm unlike units remain separate items.
@@ -22,6 +23,7 @@ Run the app and open `http://127.0.0.1:8765/`.
 - [ ] Skip an unwanted item and test Undo.
 - [ ] In Kroger, select a store by ZIP.
 - [ ] Find and confirm a Kroger product for every needed item.
+- [ ] Choose the number of Kroger packages needed and confirm it appears on the list.
 - [ ] Create another week containing the same ingredient and confirm the remembered UPC
       appears as **Needs confirmation**, not automatically confirmed.
 
@@ -29,7 +31,8 @@ Run the app and open `http://127.0.0.1:8765/`.
 
 - [ ] Review readiness; unresolved items appear as blockers.
 - [ ] Resolve all blockers and confirm the cart is ready.
+- [ ] Download a JSON data backup from the Kroger tab and confirm it contains your recipe.
 - [ ] Complete Kroger OAuth using `phase-0-testing.md`.
 - [ ] Add confirmed products and verify them manually on kroger.com.
-- [ ] Review package quantities in Kroger before checkout. Phase 1 intentionally adds one
-      package per confirmed shopping item; package-size calculation is future work.
+- [ ] Confirm Kroger receives the explicit package quantities selected in the local app.
+- [ ] Review all package quantities again in Kroger before checkout.

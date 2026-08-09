@@ -128,7 +128,12 @@ def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> N
     ).status_code == 200
     assert spike_client.put(
         f"/api/shopping-items/{pasta['id']}/product",
-        json={"upc": "12345", "description": "Pasta box", "remember": True},
+        json={
+            "upc": "12345",
+            "description": "Pasta box",
+            "package_quantity": 2,
+            "remember": True,
+        },
     ).status_code == 200
 
     prepared = spike_client.post(
@@ -137,3 +142,9 @@ def test_phase1_recipe_plan_and_shopping_workflow(spike_client: TestClient) -> N
     assert prepared.status_code == 200
     assert prepared.json()["ready"] is True
     assert prepared.json()["items"][0]["upc"] == "12345"
+    assert prepared.json()["items"][0]["quantity"] == 2
+
+    backup = spike_client.get("/api/export")
+    assert backup.status_code == 200
+    assert backup.json()["format"] == "meal-planning-export-v1"
+    assert "attachment" in backup.headers["content-disposition"]

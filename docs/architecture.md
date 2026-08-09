@@ -59,9 +59,16 @@ generation, and a small SQLite repository. The database is stored at
 `backend/.data/meal_planning.sqlite3`. SQLite foreign keys protect recipe/plan
 relationships and WAL mode supports the local FastAPI request model.
 
+Schema changes use additive migrations tracked by SQLite `user_version`, so existing
+local data is upgraded when the application starts. The UI also exposes a read-only
+JSON export containing recipes, plans, grocery states, and product preferences.
+
 Ingredient aggregation deliberately uses normalized ingredient name **and unit**. The
 app does not silently convert units or infer that similar names are interchangeable.
 Remembered Kroger products begin future lists in `needs_confirmation`, never auto-add.
+Editing a plan regenerates calculated quantities. Safe household decisions such as
+`already_have` and `skipped` survive when the same ingredient remains; matched products
+are retained but return to `needs_confirmation`.
 
 ## Security principles
 

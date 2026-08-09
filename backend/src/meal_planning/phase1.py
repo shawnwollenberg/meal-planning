@@ -82,6 +82,7 @@ class ProductMatchInput(BaseModel):
     description: str = Field(min_length=1, max_length=300)
     brand: str = Field(default="", max_length=100)
     size: str = Field(default="", max_length=100)
+    package_quantity: int = Field(default=1, ge=1, le=99)
     remember: bool = True
 
 
@@ -138,7 +139,8 @@ class Phase1Store:
                     ON DELETE CASCADE, normalized_name TEXT NOT NULL, display_name TEXT NOT NULL,
                     quantity REAL NOT NULL, unit TEXT NOT NULL, status TEXT NOT NULL,
                     source_recipes TEXT NOT NULL, matched_upc TEXT, matched_description TEXT,
-                    matched_brand TEXT, matched_size TEXT, updated_at TEXT NOT NULL,
+                    matched_brand TEXT, matched_size TEXT,
+                    package_quantity INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL,
                     UNIQUE(meal_plan_id, normalized_name, unit)
                 );
                 CREATE TABLE IF NOT EXISTS product_preferences (
@@ -148,6 +150,35 @@ class Phase1Store:
                 );
                 """
             )
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(shopping_items)")
+            }
+            if "package_quantity" not in columns:
+                db.execute(
+                    """ALTER TABLE shopping_items ADD COLUMN package_quantity INTEGER
+                       NOT NULL DEFAULT 1"""
+                )
+            db.execute("PRAGMA user_version = 2")
+
+    def export_data(self) -> dict[str, Any]:
+        """Return a portable, read-only snapshot of all user-authored Phase 1 data."""
+        tables = (
+            "recipes",
+            "ingredients",
+            "meal_plans",
+            "plan_entries",
+            "shopping_items",
+            "product_preferences",
+        )
+        with self.connect() as db:
+            return {
+                "format": "meal-planning-export-v1",
+                "exported_at": _now(),
+                "data": {
+                    table: [dict(row) for row in db.execute(f"SELECT * FROM {table}")]
+                    for table in tables
+                },
+            }
 
     def list_recipes(self) -> list[dict[str, Any]]:
         with self.connect() as db:
@@ -226,6 +257,34 @@ class Phase1Store:
             self._generate_shopping_list(db, plan_id)
             return self._plan(db, plan_id)
 
+    def update_plan(self, plan_id: str, plan: MealPlanInput) -> dict[str, Any]:
+        """Replace plan entries and regenerate groceries while preserving safe choices."""
+        with self.connect() as db:
+            if not db.execute("SELECT id FROM meal_plans WHERE id=?", (plan_id,)).fetchone():
+                raise KeyError(plan_id)
+            recipe_ids = {row["id"] for row in db.execute("SELECT id FROM recipes")}
+            if any(entry.recipe_id not in recipe_ids for entry in plan.entries):
+                raise ValueError("Meal plan references an unknown recipe")
+            prior = {
+                (row["normalized_name"], row["unit"]): dict(row)
+                for row in db.execute(
+                    "SELECT * FROM shopping_items WHERE meal_plan_id=?", (plan_id,)
+                )
+            }
+            db.execute(
+                "UPDATE meal_plans SET week_start=?, updated_at=? WHERE id=?",
+                (plan.week_start.isoformat(), _now(), plan_id),
+            )
+            db.execute("DELETE FROM plan_entries WHERE meal_plan_id=?", (plan_id,))
+            db.execute("DELETE FROM shopping_items WHERE meal_plan_id=?", (plan_id,))
+            for position, entry in enumerate(plan.entries):
+                db.execute(
+                    "INSERT INTO plan_entries VALUES (?, ?, ?, ?, ?)",
+                    (_id(), plan_id, entry.recipe_id, position, entry.planned_servings),
+                )
+            self._generate_shopping_list(db, plan_id, prior=prior)
+            return self._plan(db, plan_id)
+
     def list_plans(self) -> list[dict[str, Any]]:
         with self.connect() as db:
             rows = db.execute("SELECT id FROM meal_plans ORDER BY week_start DESC").fetchall()
@@ -253,7 +312,13 @@ class Phase1Store:
         result["entries"] = [dict(row) for row in entries]
         return result
 
-    def _generate_shopping_list(self, db: sqlite3.Connection, plan_id: str) -> None:
+    def _generate_shopping_list(
+        self,
+        db: sqlite3.Connection,
+        plan_id: str,
+        *,
+        prior: dict[tuple[str, str], dict[str, Any]] | None = None,
+    ) -> None:
         rows = db.execute(
             """SELECT i.*, r.title, r.servings, pe.planned_servings
                FROM plan_entries pe JOIN recipes r ON r.id=pe.recipe_id
@@ -276,15 +341,26 @@ class Phase1Store:
             preference = db.execute(
                 "SELECT * FROM product_preferences WHERE normalized_name=?", (normalized,)
             ).fetchone()
+            old = (prior or {}).get((normalized, unit))
             status = "needs_home_check" if item["home"] else "needs_product_match"
-            values: tuple[Any, ...] = (None, None, None, None)
-            if preference and not item["home"]:
+            values: tuple[Any, ...] = (None, None, None, None, 1)
+            if old and old["status"] in {"already_have", "skipped"}:
+                status = old["status"]
+            elif old and old["matched_upc"] and not item["home"]:
                 status = "needs_confirmation"
-                values = (preference["upc"], preference["description"],
-                          preference["brand"], preference["size"])
+                values = (
+                    old["matched_upc"], old["matched_description"], old["matched_brand"],
+                    old["matched_size"], old["package_quantity"],
+                )
+            elif preference and not item["home"]:
+                status = "needs_confirmation"
+                values = (
+                    preference["upc"], preference["description"], preference["brand"],
+                    preference["size"], 1,
+                )
             db.execute(
                 """INSERT INTO shopping_items VALUES
-                   (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (_id(), plan_id, normalized, item["display_name"], round(item["quantity"], 4),
                  unit, status, ", ".join(item["recipes"]), *values, _now()),
             )
@@ -319,8 +395,10 @@ class Phase1Store:
                 raise KeyError(item_id)
             db.execute(
                 """UPDATE shopping_items SET matched_upc=?, matched_description=?, matched_brand=?,
-                   matched_size=?, status='confirmed', updated_at=? WHERE id=?""",
-                (match.upc, match.description, match.brand, match.size, _now(), item_id),
+                   matched_size=?, package_quantity=?, status='confirmed', updated_at=?
+                   WHERE id=?""",
+                (match.upc, match.description, match.brand, match.size,
+                 match.package_quantity, _now(), item_id),
             )
             if match.remember:
                 db.execute(
@@ -344,7 +422,8 @@ class Phase1Store:
             ).fetchall()
         blockers = [row["display_name"] for row in rows if row["status"] not in
                     {"confirmed", "already_have", "skipped", "added_to_cart"}]
-        items = [{"upc": row["matched_upc"], "quantity": 1, "modality": modality,
+        items = [{"upc": row["matched_upc"], "quantity": row["package_quantity"],
+                  "modality": modality,
                   "shopping_item_id": row["id"], "name": row["display_name"]}
                  for row in rows if row["status"] == "confirmed" and row["matched_upc"]]
         return items, blockers

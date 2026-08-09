@@ -2,6 +2,22 @@
 
 Short record of important choices. Newest first.
 
+## 2026-08-09 — Edited plans require product reconfirmation
+
+**Decision:** Regenerating a grocery list preserves home/skip decisions and product
+selections for unchanged ingredients, but a preserved product returns to
+`needs_confirmation`.
+
+**Why:** Meal or serving changes can alter how many packages are appropriate. Keeping the
+selection saves work; requiring confirmation prevents a stale cart quantity.
+
+## 2026-08-09 — Package counts are explicit
+
+**Decision:** The user chooses a whole package count from 1–99 when confirming a product.
+
+**Why:** Kroger package-size strings are not reliable enough for automatic unit conversion.
+Explicit counts are safer than silently adding one package or guessing conversions.
+
 ## 2026-08-09 — Phase 1 uses local SQLite
 
 **Decision:** Persist recipes, plans, shopping items, and product preferences in SQLite
