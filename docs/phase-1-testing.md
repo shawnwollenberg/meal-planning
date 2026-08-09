@@ -13,6 +13,8 @@ Run the app and open `http://127.0.0.1:8765/`.
 ## Weekly plan and grocery aggregation
 
 - [ ] Select one or more recipes and change planned servings.
+- [ ] Assign each selected dinner to a day within the Monday–Sunday plan window.
+- [ ] Confirm a date outside that week is rejected with a readable message.
 - [ ] Create the week and open its generated grocery list.
 - [ ] Edit the saved week, change servings, and confirm the grocery quantities regenerate.
 - [ ] Confirm quantities scale by `planned servings / recipe servings`.

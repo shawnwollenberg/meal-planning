@@ -28,7 +28,7 @@ backend/
 ## What works now
 
 - Create and edit structured recipes
-- Create and edit a week of dinners and scale servings
+- Schedule and edit Monday–Sunday dinners with serving adjustments
 - Aggregate matching ingredient names and units deterministically
 - Mark groceries already at home or skipped
 - Search Kroger products at a selected store and remember confirmed UPC choices
