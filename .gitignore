@@ -1,0 +1,47 @@
+# Secrets and local env
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local runtime data (tokens, OAuth state, idempotency ledger)
+backend/.data/
+**/.data/
+**/.kroger_token*.json
+**/*token*.json
+**/oauth_state.json
+**/cart_idempotency.json
+!backend/tests/fixtures/**
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.envrc
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Frontend (future)
+node_modules/
+dist/
+*.local
+
+# Logs
+*.log
+logs/

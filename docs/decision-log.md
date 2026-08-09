@@ -1,0 +1,85 @@
+# Decision log
+
+Short record of important choices. Newest first.
+
+## 2026-08-09 — Phase 1 uses local SQLite
+
+**Decision:** Persist recipes, plans, shopping items, and product preferences in SQLite
+under the existing local data directory.
+
+**Why:** It provides transactions, constraints, and an easy local backup without adding
+cloud infrastructure before the household workflow has been validated.
+
+## 2026-08-09 — Conservative ingredient and product matching
+
+**Decision:** Aggregate only identical normalized names with identical units. Remembered
+UPCs require confirmation on every newly generated list.
+
+**Why:** Quantity conversion and fuzzy ingredient equivalence can silently create bad
+shopping lists. Deterministic behavior and explicit confirmation are safer defaults.
+
+## 2026-08-07 — Phase 0: custom Kroger adapter, not third-party SDK
+
+**Decision:** Implement our own thin Python adapter (`httpx` + pydantic) instead of depending on community `kroger-api` packages.
+
+**Why:** Full control over logging/redaction, idempotency, models, and testability; avoid transitive surprises; keep dependency surface small for a personal app.
+
+## 2026-08-07 — Phase 0: local FastAPI harness instead of full React/AWS
+
+**Decision:** Ship a single local FastAPI app + one HTML page for interactive Kroger testing.
+
+**Why:** Fastest path to prove OAuth + cart risk. Cognito/CloudFront/DynamoDB add no value until Kroger feasibility is proven.
+
+## 2026-08-07 — Local cart idempotency ledger
+
+**Decision:** Persist cart-run records keyed by client `idempotency_key`. Successful keys skip re-calls unless `force=true`.
+
+**Why:** Public Cart API has no GET cart and no documented server idempotency key. Blind retries can duplicate line items.
+
+## 2026-08-07 — PKCE on authorization code flow
+
+**Decision:** Always use S256 PKCE for user OAuth in Phase 0.
+
+**Why:** Industry best practice; protects auth codes on localhost redirects; supported by Kroger authorize/token endpoints.
+
+## 2026-08-07 — SAM preferred later; not started now
+
+**Decision:** Defer AWS SAM/CDK until after Phase 1 local vertical slice feels useful.
+
+**Why:** User request: stop after Phase 0; avoid premature infrastructure cost and complexity.
+
+## 2026-08-07 — Data dir resolved from package root, not cwd
+
+**Decision:** Default `MEAL_PLANNING_DATA_DIR` to absolute `backend/.data` derived from `config.py` location; relative env values resolve from `backend/` (or repo root if prefixed with `backend/`).
+
+**Why:** Running the spike from `backend/` with a default of `backend/.data` previously created `backend/backend/.data`.
+
+## 2026-08-07 — OAuth state treated as a secret file
+
+**Decision:** Persist PKCE `oauth_state.json` with `0600` permissions, atomic write, and a TTL (default 600s).
+
+**Why:** Code verifier is sensitive; unbounded lifetime on disk expands interception risk.
+
+## 2026-08-07 — Idempotency keys bound to item payload
+
+**Decision:** Successful key reuse with identical items → `skipped_duplicate`; different items → `idempotency_conflict` (no Kroger call).
+
+**Why:** Key-only matching was safe against extra adds but could mislead callers who reused a key for new UPCs.
+
+## 2026-08-07 — Atomic JSON ledger writes
+
+**Decision:** Token store, OAuth state, and cart ledger write via temp file + `os.replace`.
+
+**Why:** Interrupted direct writes could corrupt the ledger and weaken duplicate protection.
+
+## 2026-08-08 — Atomic cart reserve (lookup + pending under one lock)
+
+**Decision:** `CartIdempotencyLedger.reserve(key, items)` performs existence checks and the pending write under a single lock. Concurrent same-key claims get `already_in_progress` instead of a second Kroger call.
+
+**Why:** Separate `get` then `save(pending)` left a race window for double-clicks / overlapping requests despite the stated retry guarantee.
+
+## Open decisions (later)
+
+- DynamoDB single-table vs multi-table for household domain
+- Where to store Kroger refresh tokens in production (SSM vs DynamoDB encrypted attribute)
+- Whether partner-level Kroger APIs are ever needed (richer cart) vs public-only forever
