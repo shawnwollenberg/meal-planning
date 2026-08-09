@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "locationId": "01400428",
+      "name": "Kroger - Hyde Park",
+      "chain": "KROGER",
+      "address": {
+        "addressLine1": "3880 Paxton Ave",
+        "city": "Cincinnati",
+        "state": "OH",
+        "zipCode": "45209"
+      },
+      "phone": "513-871-5000"
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "total": 1
+    }
+  }
+}
