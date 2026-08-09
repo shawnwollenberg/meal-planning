@@ -24,6 +24,14 @@ ShoppingStatus = Literal[
     "cart_failed",
 ]
 
+UserShoppingStatus = Literal[
+    "already_have",
+    "needs_product_match",
+    "needs_confirmation",
+    "confirmed",
+    "skipped",
+]
+
 
 def _id() -> str:
     return str(uuid.uuid4())
@@ -94,7 +102,7 @@ class MealPlanInput(BaseModel):
 
 
 class ItemStatusInput(BaseModel):
-    status: ShoppingStatus
+    status: UserShoppingStatus
 
 
 class ProductMatchInput(BaseModel):
@@ -442,11 +450,15 @@ class Phase1Store:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def set_item_status(self, item_id: str, status: ShoppingStatus) -> dict[str, Any]:
+    def set_item_status(self, item_id: str, status: UserShoppingStatus) -> dict[str, Any]:
         with self.connect() as db:
             row = db.execute("SELECT * FROM shopping_items WHERE id=?", (item_id,)).fetchone()
             if not row:
                 raise KeyError(item_id)
+            if row["status"] == "added_to_cart":
+                raise ValueError(
+                    "This item was already added to Kroger and cannot be changed locally"
+                )
             if status == "confirmed" and not row["matched_upc"]:
                 raise ValueError("Choose a Kroger product before confirming")
             db.execute("UPDATE shopping_items SET status=?, updated_at=? WHERE id=?",
